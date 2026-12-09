@@ -1,0 +1,14 @@
+# Yosys EQY Formal SAT Equivalence Check (for OSS CAD Suite):
+# Bridges Lean 4 `lingAdd32_eq_add` -> Synthesized Gate-Level Netlist!
+# Run: eqy -f eda/swan_ling_add32.eqy
+[gold]
+read_verilog rtl/swan_ling_add32.v
+prep -top swan_ling_add32
+
+[gate]
+read_verilog eda/yosys_gold_specs.v
+prep -top gold_add32
+
+[strategy sat]
+use sat
+depth 1

@@ -1,0 +1,13 @@
+# Self-contained Yosys SAT Formal Equivalence Proof:
+# Proves `swan_ling_add32(a, b) == a + b` across ALL 2^64 inputs!
+read_verilog teaser_rtl/swan_ling_add32.v
+read_verilog eda/yosys_gold_add32.v
+proc; flatten; opt
+miter -equiv -flatten -make_assert gold_add32 swan_ling_add32 miter_ling
+sat -verify -prove-asserts miter_ling
+design -reset
+read_verilog teaser_rtl/swan_ling_add32.v
+hierarchy -check -top swan_ling_add32
+proc; flatten; opt; techmap; opt
+abc -g NAND,NOR,XOR,XNOR,MUX
+stat

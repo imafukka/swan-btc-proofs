@@ -1,0 +1,9 @@
+[package]
+name = "swan-zk-btc"
+version = "0.1.0"
+edition = "2021"
+description = "Formally verified algebraic SHA-256d R1CS (ZK) and BitVM2 Bitcoin Script compiler & A/B benchmark suite"
+
+[profile.release]
+opt-level = 3
+lto = true

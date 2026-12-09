@@ -1,0 +1,3 @@
+zk_btc/target/
+*.olean
+AuditPublic.lean

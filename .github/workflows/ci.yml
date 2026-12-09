@@ -1,0 +1,59 @@
+name: Swan-BTC Public Proofs, ZK/BitVM2 & Ling SAT CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean4-pure-kernel:
+    name: Lean 4 Pure-Kernel Audit (29 Theorems, 0 sorry, 0 bv_decide)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & lean-toolchain
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          TC="$(tr -d '\r\n' < lean-toolchain)"
+          "$HOME/.elan/bin/elan" toolchain install "$TC"
+          "$HOME/.elan/bin/elan" default "$TC"
+      - name: Compile BitcoinPipeline.lean & verify 0 sorryAx / 0 bv_decide
+        run: |
+          lean -o BitcoinPipeline.olean BitcoinPipeline.lean
+          python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+          thms = re.findall(r"^theorem ([\w']+)", Path("BitcoinPipeline.lean").read_text(), re.MULTILINE)
+          audit = ["import BitcoinPipeline"] + [f"#print axioms SHA256.Swan.BitcoinPipeline.{t}" for t in thms]
+          Path("AuditPublic.lean").write_text("\n".join(audit) + "\n")
+          out = subprocess.check_output(["lean", "AuditPublic.lean"], env=dict(os.environ, LEAN_PATH="."), text=True)
+          print(out)
+          for bad in ("sorryAx", "bv_decide", "Lean.ofReduceBool", "Lean.trustCompiler"):
+              assert bad not in out, f"Forbidden axiom: {bad}"
+          print(f"ALL {len(thms)} PURE-KERNEL THEOREMS VERIFIED (0 sorryAx, 0 bv_decide)!")
+          PY
+
+  rust-zk-bitvm2:
+    name: Rust R1CS & BIP-342 Tapscript VM A/B Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run R1CS & BIP-342 Bitcoin Tapscript A/B benchmarks
+        run: cargo run --release --manifest-path zk_btc/Cargo.toml
+
+  yosys-ling-sat:
+    name: Yosys SAT Equivalence (swan_ling_add32 == a + b, all 2^64 inputs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Yosys, Icarus Verilog & Verilator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq iverilog verilator yosys
+      - name: Strict Verilog-2001 compile, Verilator lint & Yosys SAT proof
+        run: |
+          iverilog -g2005 -Wall teaser_rtl/swan_ling_add32.v -o /tmp/ling_chk
+          verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL --top-module swan_ling_add32 teaser_rtl/swan_ling_add32.v
+          yosys -s eda/verify_ling_yosys.ys
