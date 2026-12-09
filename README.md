@@ -33,3 +33,7 @@ yosys -s eda/verify_ling_yosys.ys
 
 This public repository contains the full Lean 4 formal proofs, the `swan_ling_add32.v` teaser module, and the complete ZK/BitVM2 Rust suite.
 The full synthesizable 16-lane `16.3 FO4` Verilog-2001 ASIC core (`swan_btc_top`, `swan_btc_core_chip`, 96-bit modern target clock-gated Stage-2b, `swan_icg`, fair `19.9 FO4` SOTA baseline RTL, and Yosys/ASAP7/Verilator A/B scripts) is available under commercial PDK Evaluation or Production IP License (**USDT / USDC / BTC settlement supported**). See [`SHOWCASE_SILICON_DATASHEET.md`](SHOWCASE_SILICON_DATASHEET.md) for tiers.
+
+# Contacts
+telegram: @imafukka
+imafukka@proton.me
