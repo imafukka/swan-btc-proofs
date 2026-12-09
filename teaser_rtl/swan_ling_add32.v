@@ -44,6 +44,98 @@ module swan_ling_add32 (
     assign sum = (sel & s1) | ((~sel) & s0);
 endmodule
 
+// Zero-CSA 4-Level 32-bit Ling Kogge-Stone Subtractor (`a - b = a + ~b + 1`).
+// Line-for-line isomorphic to `lingSub32` proved in `SHA256.Swan.BitcoinPipeline.lingSub32_eq_sub`.
+// Folds `c_in = 1` into bit-0 pseudo-generate (`g_eff = (a & ~b) | ((a | ~b) & 32'd1)`), 10.9 FO4!
+module swan_ling_sub32 (
+    input  wire [31:0] a,
+    input  wire [31:0] b,
+    output wire [31:0] diff
+);
+    wire [31:0] y  = ~b;
+    wire [31:0] t  = a | y;
+    wire [31:0] p  = a ^ y;
+    wire [31:0] g  = (a & y) | (t & 32'd1);
+
+    wire [31:0] h0 = g | {g[30:0], 1'b0};
+    wire [31:0] i0 = {t[30:0], 1'b0} & {t[29:0], 2'b00};
+    wire [31:0] h1 = h0 | (i0 & {h0[29:0], 2'b00});
+    wire [31:0] i1 = i0 & {i0[29:0], 2'b00};
+    wire [31:0] h2 = h1 | (i1 & {h1[27:0], 4'b0000});
+    wire [31:0] i2 = i1 & {i1[27:0], 4'b0000};
+    wire [31:0] h3 = h2 | (i2 & {h2[23:0], 8'h00});
+    wire [31:0] i3 = i2 & {i2[23:0], 8'h00};
+    wire [31:0] h4 = h3 | (i3 & {h3[15:0], 16'h0000});
+
+    wire [31:0] s0  = p;
+    wire [31:0] s1  = p ^ {t[30:0], 1'b1};
+    wire [31:0] sel = {h4[30:0], 1'b1};
+
+    assign diff = (sel & s1) | ((~sel) & s0);
+endmodule
+
+// 57-Cell 6-Level Brent-Kung 32-bit Adder (area-optimal off-critical-path Pre-Q: 15.3 FO4 < 16.3 FO4).
+// Line-for-line isomorphic to `bkAdd32` proved in `SHA256.Swan.BitcoinPipeline.bkAdd32_eq_add`.
+module swan_bk_add32 (
+    input  wire [31:0] a,
+    input  wire [31:0] b,
+    output wire [31:0] sum
+);
+    wire [31:0] g0 = a & b;
+    wire [31:0] p0 = a ^ b;
+    // Up-sweep (31 prefix cells)
+    wire [31:0] g1 = (g0 & 32'h55555555) | ((g0 | (p0 & {g0[30:0], 1'b0})) & 32'haaaaaaaa);
+    wire [31:0] p1 = (p0 & 32'h55555555) | ((p0 & {p0[30:0], 1'b0}) & 32'haaaaaaaa);
+    wire [31:0] g2 = (g1 & 32'h77777777) | ((g1 | (p1 & {g1[29:0], 2'b00})) & 32'h88888888);
+    wire [31:0] p2 = (p1 & 32'h77777777) | ((p1 & {p1[29:0], 2'b00}) & 32'h88888888);
+    wire [31:0] g3 = (g2 & 32'h7f7f7f7f) | ((g2 | (p2 & {g2[27:0], 4'b0000})) & 32'h80808080);
+    wire [31:0] p3 = (p2 & 32'h7f7f7f7f) | ((p2 & {p2[27:0], 4'b0000}) & 32'h80808080);
+    wire [31:0] g4 = (g3 & 32'h7fff7fff) | ((g3 | (p3 & {g3[23:0], 8'h00})) & 32'h80008000);
+    wire [31:0] p4 = (p3 & 32'h7fff7fff) | ((p3 & {p3[23:0], 8'h00}) & 32'h80008000);
+    wire [31:0] g5 = (g4 & 32'h7fffffff) | ((g4 | (p4 & {g4[15:0], 16'h0000})) & 32'h80000000);
+    wire [31:0] p5 = (p4 & 32'h7fffffff) | ((p4 & {p4[15:0], 16'h0000}) & 32'h80000000);
+    // Down-sweep (26 prefix cells; total = 57 prefix cells vs 113 in Kogge-Stone!)
+    wire [31:0] d1g = (g5  & 32'hff7fffff) | ((g5  | (p5  & {g5[23:0],  8'h00}))   & 32'h00800000);
+    wire [31:0] d1p = (p5  & 32'hff7fffff) | ((p5  & {p5[23:0],  8'h00})            & 32'h00800000);
+    wire [31:0] d2g = (d1g & 32'hf7f7f7ff) | ((d1g | (d1p & {d1g[27:0], 4'b0000})) & 32'h08080800);
+    wire [31:0] d2p = (d1p & 32'hf7f7f7ff) | ((d1p & {d1p[27:0], 4'b0000})          & 32'h08080800);
+    wire [31:0] d3g = (d2g & 32'hdddddddf) | ((d2g | (d2p & {d2g[29:0], 2'b00}))   & 32'h22222220);
+    wire [31:0] d3p = (d2p & 32'hdddddddf) | ((d2p & {d2p[29:0], 2'b00})            & 32'h22222220);
+    wire [31:0] d4g = (d3g & 32'haaaaaaab) | ((d3g | (d3p & {d3g[30:0], 1'b0}))    & 32'h55555554);
+    assign sum = p0 ^ {d4g[30:0], 1'b0};
+endmodule
+
+// 57-Cell Zero-CSA Brent-Kung 32-bit Subtractor (`a - b = a + ~b + 1`, 14.0 FO4 << 16.3 FO4).
+// Line-for-line isomorphic to `bkSub32` proved in `SHA256.Swan.BitcoinPipeline.bkSub32_eq_sub`.
+// Deletes 108 full 32-bit `u_csa_r` FA arrays (20,736 GE/lane) + 50% prefix cells on every Pre-R!
+module swan_bk_sub32 (
+    input  wire [31:0] a,
+    input  wire [31:0] b,
+    output wire [31:0] diff
+);
+    wire [31:0] y  = ~b;
+    wire [31:0] p0 = a ^ y;
+    wire [31:0] g0 = (a & y) | (p0 & 32'd1);
+    wire [31:0] g1 = (g0 & 32'h55555555) | ((g0 | (p0 & {g0[30:0], 1'b0})) & 32'haaaaaaaa);
+    wire [31:0] p1 = (p0 & 32'h55555555) | ((p0 & {p0[30:0], 1'b0}) & 32'haaaaaaaa);
+    wire [31:0] g2 = (g1 & 32'h77777777) | ((g1 | (p1 & {g1[29:0], 2'b00})) & 32'h88888888);
+    wire [31:0] p2 = (p1 & 32'h77777777) | ((p1 & {p1[29:0], 2'b00}) & 32'h88888888);
+    wire [31:0] g3 = (g2 & 32'h7f7f7f7f) | ((g2 | (p2 & {g2[27:0], 4'b0000})) & 32'h80808080);
+    wire [31:0] p3 = (p2 & 32'h7f7f7f7f) | ((p2 & {p2[27:0], 4'b0000}) & 32'h80808080);
+    wire [31:0] g4 = (g3 & 32'h7fff7fff) | ((g3 | (p3 & {g3[23:0], 8'h00})) & 32'h80008000);
+    wire [31:0] p4 = (p3 & 32'h7fff7fff) | ((p3 & {p3[23:0], 8'h00}) & 32'h80008000);
+    wire [31:0] g5 = (g4 & 32'h7fffffff) | ((g4 | (p4 & {g4[15:0], 16'h0000})) & 32'h80000000);
+    wire [31:0] p5 = (p4 & 32'h7fffffff) | ((p4 & {p4[15:0], 16'h0000}) & 32'h80000000);
+    wire [31:0] d1g = (g5  & 32'hff7fffff) | ((g5  | (p5  & {g5[23:0],  8'h00}))   & 32'h00800000);
+    wire [31:0] d1p = (p5  & 32'hff7fffff) | ((p5  & {p5[23:0],  8'h00})            & 32'h00800000);
+    wire [31:0] d2g = (d1g & 32'hf7f7f7ff) | ((d1g | (d1p & {d1g[27:0], 4'b0000})) & 32'h08080800);
+    wire [31:0] d2p = (d1p & 32'hf7f7f7ff) | ((d1p & {d1p[27:0], 4'b0000})          & 32'h08080800);
+    wire [31:0] d3g = (d2g & 32'hdddddddf) | ((d2g | (d2p & {d2g[29:0], 2'b00}))   & 32'h22222220);
+    wire [31:0] d3p = (d2p & 32'hdddddddf) | ((d2p & {d2p[29:0], 2'b00})            & 32'h22222220);
+    wire [31:0] d4g = (d3g & 32'haaaaaaab) | ((d3g | (d3p & {d3g[30:0], 1'b0}))    & 32'h55555554);
+    assign diff = p0 ^ {d4g[30:0], 1'b1};
+endmodule
+
 // Parameterized n-bit Ling Adder (used for pruned 29-bit & 4-bit speculative tail stages, 1 <= WIDTH <= 32).
 module swan_ling_add_n #(
     parameter integer WIDTH = 29

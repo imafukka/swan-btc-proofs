@@ -1,13 +1,48 @@
-# Self-contained Yosys SAT Formal Equivalence Proof:
-# Proves `swan_ling_add32(a, b) == a + b` across ALL 2^64 inputs!
+# Self-contained Yosys SAT Formal Equivalence Proofs (Swan-BTC v4):
+# Proves ALL 4 public prefix arithmetic circuits across ALL 2^64 inputs!
+# 1. 4-level Ling Kogge-Stone Adder: swan_ling_add32(a, b) == a + b
 read_verilog teaser_rtl/swan_ling_add32.v
 read_verilog eda/yosys_gold_add32.v
 proc; flatten; opt
-miter -equiv -flatten -make_assert gold_add32 swan_ling_add32 miter_ling
-sat -verify -prove-asserts miter_ling
+miter -equiv -flatten -make_assert gold_add32 swan_ling_add32 miter_ling_add
+sat -verify -prove-asserts miter_ling_add
+
+# 2. Zero-CSA 4-level Ling Kogge-Stone Subtractor: swan_ling_sub32(a, b) == a - b
+design -reset
+read_verilog teaser_rtl/swan_ling_add32.v
+read_verilog eda/yosys_gold_add32.v
+proc; flatten; opt
+miter -equiv -flatten -make_assert gold_sub32 swan_ling_sub32 miter_ling_sub
+sat -verify -prove-asserts miter_ling_sub
+
+# 3. 57-Cell Brent-Kung Adder: swan_bk_add32(a, b) == a + b
+design -reset
+read_verilog teaser_rtl/swan_ling_add32.v
+read_verilog eda/yosys_gold_add32.v
+proc; flatten; opt
+miter -equiv -flatten -make_assert gold_add32 swan_bk_add32 miter_bk_add
+sat -verify -prove-asserts miter_bk_add
+
+# 4. 57-Cell Zero-CSA Brent-Kung Subtractor: swan_bk_sub32(a, b) == a - b
+design -reset
+read_verilog teaser_rtl/swan_ling_add32.v
+read_verilog eda/yosys_gold_add32.v
+proc; flatten; opt
+miter -equiv -flatten -make_assert gold_sub32 swan_bk_sub32 miter_bk_sub
+sat -verify -prove-asserts miter_bk_sub
+
+# Post-ABC gate & delay stats on swan_ling_add32 and swan_ling_sub32
 design -reset
 read_verilog teaser_rtl/swan_ling_add32.v
 hierarchy -check -top swan_ling_add32
 proc; flatten; opt; techmap; opt
-abc -g NAND,NOR,XOR,XNOR,MUX
+abc -g cmos4 -D 1
 stat
+ltp
+design -reset
+read_verilog teaser_rtl/swan_ling_add32.v
+hierarchy -check -top swan_ling_sub32
+proc; flatten; opt; techmap; opt
+abc -g cmos4 -D 1
+stat
+ltp

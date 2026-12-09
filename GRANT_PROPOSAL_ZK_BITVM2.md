@@ -1,8 +1,8 @@
 # Grant & Bounty Technical Proposal: `Swan-BTC-ZK`
 ## Formally Verified Algebraic `SHA-256d` Verifier for BitVM2 Tapscript & ZK Light Clients (Lean 4, 0 `sorry`, 0 `bv_decide`)
 
-> **Target Programs (Crypto-Native / Permissionless Evaluation):** OpenSats (BTC), BitVM Alliance / Citrea / Alpen / Botanix (BTC/USDC), Ethereum Foundation PSE / Formal Verification (ETH/USDC), Succinct SP1 / RISC Zero / ZPrize (USDC).
-> **Reproducible Artifacts Included:** `BitcoinPipeline.lean` (Lean 4 `v4.36.0`, 29 pure-kernel theorems, 0 `sorryAx`, 0 `bv_decide`) + `zk_btc/` (zero-dependency Rust R1CS compiler/verifier + real BIP-342 Bitcoin Tapscript compiler & stack VM + Circom 2.1 template).
+> **Target Programs (Crypto-Native / Permissionless Evaluation):** BitVM Alliance / `BitVM/BitVM` / Citrea / Alpen (Strata) / Botanix (BTC/USDC), Succinct SP1 / RISC Zero / OnlyDust / ZPrize (USDC), plus OpenSats (BTC) & Ethereum Foundation PSE / Formal Verification (ETH/USDC).
+> **Reproducible Artifacts Included:** `BitcoinPipeline.lean` (Lean 4 `v4.36.0`, **37 pure-kernel theorems**, 0 `sorryAx`, 0 `bv_decide`) + `zk_btc/` (zero-dependency Rust R1CS compiler/verifier + real BIP-342 Bitcoin Tapscript compiler & stack VM + Circom 2.1 template).
 
 ---
 
@@ -26,6 +26,8 @@ Bitcoin light-client bridges, BitVM2 fraud-proof challengers, and ZK Stratum sha
 | **Outer Round 2 1-Constraint `Maj`/`Ch`** | `zk_maj_const_r1cs_form`, `zk_ch_const_r1cs_form` | Cuts Outer R2 `Maj(a2, a1, IV0)` from 2 constraints/bit to 1 constraint/bit (-50%) and 1-byte `OP_BOOLAND`/`OP_BOOLOR` in Tapscript |
 | **96-Bit Modern PoW Tail Pruning** | `btc_96bit_tail_indep`, `btc_96bit_target_zero_equiv` | Proves `H_out[7,6,5]` are 100% independent of `T2[59..62]`, `W_out[63]`, `R_out[63]`; checks `H_out[7]==0 ∧ H_out[6]==0` directly as `e61 = -IV7 ∧ e62 = -IV6` (0 Davies-Meyer adders!) |
 | **Deferred-Carry Multi-Operand Add** | `zk_deferred_carry_add_sound` | Certifies single-decomposition R1CS modular addition soundness (`X = y + 2^32 * q → y mod 2^32 = X mod 2^32`) |
+| **Exact `Ch` Arithmetic-XOR Duality** | `ch_arith_xor_duality`, `ch_arith_xor_duality_u4` | Proves `2*Ch(e,f,g) = f + g + (e^g) - (e^f)` over arbitrary word/nibble widths (`u4`/`u32`), enabling carry-free nibble/arithmetic `Ch` gadgets in BitVM2 |
+| **Outer Constant Schedule Folding** | `btc_outer_w2_const_folding` | Proves `W_out[25]` (`s0(256) = 0x00400022`) and sparse Outer message-schedule constants fold at compile time with zero extra constraints |
 
 ---
 
@@ -71,6 +73,6 @@ All benchmarks below are **exact counts from real compiled circuits** verified 1
 # 1. Compile & run Rust R1CS + BIP-342 Tapscript VM A/B suite (zero external dependencies)
 cargo run --release --manifest-path zk_btc/Cargo.toml
 
-# 2. Verify all 29 pure-kernel Lean 4 theorems (0 sorryAx, 0 bv_decide)
+# 2. Verify all 37 pure-kernel Lean 4 theorems (0 sorryAx, 0 bv_decide)
 lean BitcoinPipeline.lean
 ```
