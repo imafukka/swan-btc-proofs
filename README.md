@@ -9,7 +9,7 @@ Machine-checked **pure-kernel Lean 4** proofs (`v4.36.0`, **0 Mathlib**, **0 `so
 ## Quick Verification (< 30 Seconds)
 
 ```bash
-# 1. Pure-kernel Lean 4 formal proofs (29 theorems, 0 sorryAx, 0 bv_decide)
+# 1. Pure-kernel Lean 4 formal proofs (31 theorems, 0 sorryAx, 0 bv_decide)
 lean BitcoinPipeline.lean
 
 # 2. Rust R1CS (A*z o B*z = C*z) & real BIP-342 Bitcoin Tapscript Stack VM A/B benchmarks
@@ -23,7 +23,7 @@ yosys -s eda/verify_ling_yosys.ys
 
 ## Highlights & Documentation
 
-- **[`BitcoinPipeline.lean`](BitcoinPipeline.lean):** 29 pure-kernel theorems covering Symmetric Lag-2 `(Q, R) + (U, W)`, 4-level Ling Kogge-Stone adder, Block-2 → Outer Triple Seam Collapse, universal $k$-bit carry-free CSA XNOR zero detector, $k^* = 4$ speculative dead-bit pruning, 96-bit modern difficulty target soundness, and R1CS/BitVM2 normal forms.
+- **[`BitcoinPipeline.lean`](BitcoinPipeline.lean):** 31 pure-kernel theorems covering Symmetric Lag-2 `(Q, R) + (U, W)`, 4-level Ling Kogge-Stone adder, Block-2 → Outer Triple Seam Collapse, universal $k$-bit carry-free CSA XNOR zero detector, $k^* = 4$ speculative dead-bit pruning, 96-bit modern difficulty target soundness, R1CS/BitVM2 normal forms, and exact arithmetic-XOR `Ch` duality (`2*Ch(e,f,g) = f + g + (e^g) - (e^f)`).
 - **[`GRANT_PROPOSAL_ZK_BITVM2.md`](GRANT_PROPOSAL_ZK_BITVM2.md):** Exact R1CS (`-4.31%` Full-256, `-5.96%` PoW-96, `-7.79%` Midstate PoW-96, `-11.53%` Stratum Private-Nonce) and BIP-342 Tapscript (`-44 KB` to `-64 KB` executed bytecode) A/B benchmarks + Circom 2.1 template (`zk_btc/circom/swan_btc_header.circom`).
 - **[`SHOWCASE_SILICON_DATASHEET.md`](SHOWCASE_SILICON_DATASHEET.md):** Full Silicon IP Data Sheet comparing `Swan-BTC (16.3 FO4)` against a fair `19.9 FO4` Quasi-Pipelined SOTA baseline (`-9.5%` to `-15.2%` FFs & live bit-toggles/cycle; `+26.7%` to `+30.6%` conservative 5nm iso-frequency `J/TH`).
 

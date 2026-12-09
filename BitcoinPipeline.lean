@@ -961,4 +961,76 @@ theorem zk_deferred_carry_add_sound (w X y q : Nat) (h : X = y + 2 ^ w * q) :
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ofNat, h, Nat.add_mul_mod_self_left]
 
+private theorem nat_and_xor_add_duality : ∀ a b : Nat, 2 * (a &&& b) + (a ^^^ b) = a + b := by
+  intro a
+  induction a using Nat.strongRecOn with
+  | ind a ih =>
+    intro b
+    by_cases h0 : a = 0 ∧ b = 0
+    · obtain ⟨rfl, rfl⟩ := h0; rfl
+    · have ha_lt : a / 2 < a ∨ a = 0 := by omega
+      have hdiv : 2 * ((a / 2) &&& (b / 2)) + ((a / 2) ^^^ (b / 2)) = a / 2 + b / 2 := by
+        cases ha_lt with
+        | inl hlt => exact ih (a / 2) hlt (b / 2)
+        | inr ha0 => subst ha0; simp
+      have hmod : 2 * ((a % 2) &&& (b % 2)) + ((a % 2) ^^^ (b % 2)) = a % 2 + b % 2 := by
+        have ha2 : a % 2 = 0 ∨ a % 2 = 1 := by omega
+        have hb2 : b % 2 = 0 ∨ b % 2 = 1 := by omega
+        rcases ha2 with ha2 | ha2 <;> rcases hb2 with hb2 | hb2 <;> simp [ha2, hb2]
+      have hand_eq : (a &&& b) = 2 * ((a / 2) &&& (b / 2)) + ((a % 2) &&& (b % 2)) := by
+        rw [← Nat.div_add_mod (a &&& b) 2, Nat.and_div_two_pow (n := 1), Nat.and_mod_two_pow (n := 1)]
+      have hxor_eq : (a ^^^ b) = 2 * ((a / 2) ^^^ (b / 2)) + ((a % 2) ^^^ (b % 2)) := by
+        rw [← Nat.div_add_mod (a ^^^ b) 2, Nat.xor_div_two_pow (n := 1), Nat.xor_mod_two_pow (n := 1)]
+      omega
+
+private theorem bv_and_xor_add_duality {n : Nat} (a b : BitVec n) :
+    2 * (a &&& b).toNat + (a ^^^ b).toNat = a.toNat + b.toNat := by
+  simpa only [BitVec.toNat_and, BitVec.toNat_xor] using nat_and_xor_add_duality a.toNat b.toNat
+
+private theorem bv_not_xor_left {n : Nat} (a b : BitVec n) :
+    (~~~a) ^^^ b = ~~~(a ^^^ b) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_xor, BitVec.getLsbD_not, hi, decide_true, Bool.true_and]
+  cases a.getLsbD i <;> cases b.getLsbD i <;> rfl
+
+private theorem bv_ch_toNat_split {n : Nat} (e f g : BitVec n) :
+    (ch e f g).toNat = (e &&& f).toNat + ((~~~e) &&& g).toNat := by
+  have hdisj : (e &&& f) &&& ((~~~e) &&& g) = 0#n := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.getLsbD_and, BitVec.getLsbD_not, BitVec.getLsbD_zero, hi, decide_true, Bool.true_and]
+    cases e.getLsbD i <;> cases f.getLsbD i <;> cases g.getLsbD i <;> rfl
+  have h := bv_and_xor_add_duality (e &&& f) ((~~~e) &&& g)
+  rw [hdisj] at h
+  simpa [ch] using h
+
+/-- Exact Arithmetic-XOR Duality for SHA-256 `Ch` (arbitrary bit-width `n`):
+      `2 * (ch e f g).toNat + (e ^^^ f).toNat = f.toNat + g.toNat + (e ^^^ g).toNat`
+    Equivalently: `Ch(e, f, g) = (f + g + (e ^ g) - (e ^ f)) >> 1`.
+    In BitVM / Bitcoin Script `u4` nibble circuits, this eliminates 1 full XOR table lookup
+    on every nibble of every round (2 XORs + 1 shift instead of 3 XORs + 1 shift). -/
+theorem ch_arith_xor_duality {n : Nat} (e f g : BitVec n) :
+    2 * (ch e f g).toNat + (e ^^^ f).toNat = f.toNat + g.toNat + (e ^^^ g).toNat := by
+  have h1 := bv_and_xor_add_duality e f
+  have h2 := bv_and_xor_add_duality (~~~e) g
+  have hnot_xor : ((~~~e) ^^^ g).toNat = (~~~(e ^^^ g)).toNat := congrArg BitVec.toNat (bv_not_xor_left e g)
+  have hne : (~~~e).toNat = 2 ^ n - 1 - e.toNat := BitVec.toNat_not
+  have hnx : (~~~(e ^^^ g)).toNat = 2 ^ n - 1 - (e ^^^ g).toNat := BitVec.toNat_not
+  have he_lt : e.toNat < 2 ^ n := e.isLt
+  have hxg_lt : (e ^^^ g).toNat < 2 ^ n := (e ^^^ g).isLt
+  have hsplit := bv_ch_toNat_split e f g
+  omega
+
+/-- Specialized 4-bit BitVM nibble corollary: the integer numerator `f + g + (e ^ g) - (e ^ f)`
+    is non-negative, bounded by `30` (fitting inside the `0..=31` `u4_rshift_stack(..., 1)` table),
+    and dividing by 2 recovers `Ch(e, f, g)` identically for all `4,096` nibble triples! -/
+theorem ch_arith_xor_duality_u4 (e f g : BitVec 4) :
+    (e ^^^ f).toNat ≤ f.toNat + g.toNat + (e ^^^ g).toNat ∧
+    f.toNat + g.toNat + (e ^^^ g).toNat - (e ^^^ f).toNat ≤ 30 ∧
+    (f.toNat + g.toNat + (e ^^^ g).toNat - (e ^^^ f).toNat) / 2 = (ch e f g).toNat := by
+  have h := ch_arith_xor_duality e f g
+  have hlt : (ch e f g).toNat < 16 := (ch e f g).isLt
+  omega
+
 end SHA256.Swan.BitcoinPipeline

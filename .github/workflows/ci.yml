@@ -8,7 +8,7 @@ on:
 
 jobs:
   lean4-pure-kernel:
-    name: Lean 4 Pure-Kernel Audit (29 Theorems, 0 sorry, 0 bv_decide)
+    name: Lean 4 Pure-Kernel Audit (31 Theorems, 0 sorry, 0 bv_decide)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
